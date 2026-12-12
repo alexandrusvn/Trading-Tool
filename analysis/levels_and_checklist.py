@@ -1,6 +1,8 @@
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
+from analysis.fair_value_gaps import compute_atr
 from core.clock import NY_TZ, get_trading_day_ny
 from core.models import (
     Candle,
@@ -10,7 +12,6 @@ from core.models import (
     StructureBias,
     StructureSnapshot,
 )
-
 
 def compute_session_ranges_and_levels(
     asset: str,
@@ -130,3 +131,128 @@ def build_automatic_checklist(
         "session": session_label,
         "ltf_m15_m5_m3_confirmation": ChecklistStatus.NOT_EVALUATED.value,
     }
+
+@dataclass
+class LiquiditySweepEvent:
+    sweep_id: str
+    asset: str
+    category: str              # ASIAN_HIGH, ASIAN_LOW, LONDON_HIGH, LONDON_LOW, PDH, PDL
+    label: str
+    direction: str             # "BULLISH" (Low swept & reclaimed) or "BEARISH" (High swept & reclaimed)
+    level_price: float
+    sweep_extreme: float
+    penetration: float
+    reclaim_close: float
+    reclaim_bars: int          # 0 = same-candle wick reclaim, 1..3 = subsequent closed M5 candles
+    reclaimed: bool
+    confirmed_at_utc: datetime
+
+
+HIGH_SWEEP_CATEGORIES = {"ASIAN_HIGH", "LONDON_HIGH", "PDH"}
+LOW_SWEEP_CATEGORIES = {"ASIAN_LOW", "LONDON_LOW", "PDL"}
+
+
+def _is_bar_eligible_for_category(bar: Candle, category: str, today_ny: str) -> bool:
+    """Prevents sweeping a session range before that session has actually closed."""
+    if get_trading_day_ny(bar.time_utc) != today_ny:
+        return False
+    ny_hour = bar.time_utc.astimezone(NY_TZ).hour
+    if category in ("ASIAN_HIGH", "ASIAN_LOW"):
+        return ny_hour < 18        # Only bars from 00:00 NY onward (after 20:00–00:00 Asian close)
+    if category in ("LONDON_HIGH", "LONDON_LOW"):
+        return 5 <= ny_hour < 18   # Only bars from 05:00 NY onward (after 02:00–05:00 London close)
+    return True                    # PDH / PDL valid throughout the current NY trading day
+
+
+def detect_liquidity_sweep_reclaims(
+    asset: str,
+    levels: List[MarketLevel],
+    m5_candles: List[Candle],
+    now_utc: datetime,
+    enabled_categories: Optional[List[str]] = None,
+    min_penetration_atr_mult: float = 0.10,
+    max_reclaim_bars: int = 3,
+    require_reclaim: bool = True,
+) -> List[LiquiditySweepEvent]:
+    """
+    Detects confirmed liquidity sweeps + reclaims on CLOSED M5 candles.
+    - High levels (ASIAN_HIGH, LONDON_HIGH, PDH) -> BEARISH sweep & reclaim below level.
+    - Low levels  (ASIAN_LOW, LONDON_LOW, PDL)   -> BULLISH sweep & reclaim above level.
+    """
+    closed = [c for c in m5_candles if c.is_closed]
+    if len(closed) < 5:
+        return []
+
+    cats = set(enabled_categories or ["ASIAN_HIGH", "ASIAN_LOW", "LONDON_HIGH", "LONDON_LOW", "PDH", "PDL"])
+    atrs = compute_atr(closed, period=14)
+    today_ny = get_trading_day_ny(now_utc)
+    last_idx = len(closed) - 1
+    last_bar = closed[last_idx]
+    events: List[LiquiditySweepEvent] = []
+
+    for lv in levels:
+        if lv.category not in cats:
+            continue
+        if not _is_bar_eligible_for_category(last_bar, lv.category, today_ny):
+            continue
+
+        is_high = lv.category in HIGH_SWEEP_CATEGORIES
+        is_low = lv.category in LOW_SWEEP_CATEGORIES
+        if not (is_high or is_low):
+            continue
+
+        # Check reclaim condition on the latest closed M5 candle
+        reclaimed = (last_bar.close < lv.price) if is_high else (last_bar.close > lv.price)
+        if require_reclaim and not reclaimed:
+            continue
+
+        # Look back up to `max_reclaim_bars` closed M5 candles for the qualifying sweep wick
+        start_k = max(0, last_idx - max_reclaim_bars)
+        sweep_k = None
+        for k in range(start_k, last_idx + 1):
+            bar_k = closed[k]
+            if not _is_bar_eligible_for_category(bar_k, lv.category, today_ny):
+                continue
+            atr_prior = max(atrs[k - 1] if k > 0 else atrs[k], 1e-9)
+            min_pen = min_penetration_atr_mult * atr_prior
+            if is_high and (bar_k.high - lv.price) >= min_pen:
+                sweep_k = k
+                break
+            if is_low and (lv.price - bar_k.low) >= min_pen:
+                sweep_k = k
+                break
+
+        if sweep_k is None:
+            continue
+
+        window = closed[sweep_k: last_idx + 1]
+        if is_high:
+            extreme = max(b.high for b in window)
+            penetration = extreme - lv.price
+            direction = "BEARISH"
+        else:
+            extreme = min(b.low for b in window)
+            penetration = lv.price - extreme
+            direction = "BULLISH"
+
+        lv.swept = True
+        lv.reclaimed = reclaimed
+
+        events.append(
+            LiquiditySweepEvent(
+                sweep_id=f"SWEEP_{asset}_{lv.category}_{today_ny}",
+                asset=asset,
+                category=lv.category,
+                label=lv.label,
+                direction=direction,
+                level_price=lv.price,
+                sweep_extreme=extreme,
+                penetration=penetration,
+                reclaim_close=last_bar.close,
+                reclaim_bars=last_idx - sweep_k,
+                reclaimed=reclaimed,
+                confirmed_at_utc=last_bar.close_time_utc,
+            )
+        )
+
+    return events

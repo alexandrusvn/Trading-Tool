@@ -5,10 +5,20 @@ from typing import List
 
 from analysis.candle_context import compute_candle_context
 from analysis.fair_value_gaps import detect_and_update_fvgs
+from analysis.levels_and_checklist import detect_liquidity_sweep_reclaims
 from analysis.market_structure import analyze_timeframe_structure, summarize_directional_context
 from config.settings import load_settings
 from core.clock import evaluate_session_state, is_fx_cfd_market_open
-from core.models import AlertEvent, Candle, ChecklistStatus, StructureBias, StructureSnapshot, ZoneState
+from core.models import (
+    AlertEvent,
+    AlertEventType,
+    Candle,
+    ChecklistStatus,
+    MarketLevel,
+    StructureBias,
+    StructureSnapshot,
+    ZoneState,
+)
 from data.mock_provider import MockMarketDataProvider
 from monitoring.engine import MarketScanner, detect_zone_touch
 from notifications.telegram import NotificationProvider, TelegramNotificationProvider, format_telegram_alert
@@ -26,7 +36,6 @@ class RecordingNotifier(NotificationProvider):
 
 def _make_fvg_candles(base_utc: datetime, step_sec: int, direction: str, low_edge: float, high_edge: float) -> List[Candle]:
     out: List[Candle] = []
-    # Keep warmup bars continuous with candle t_a so no accidental pre-gaps form
     p = low_edge - 0.0004 if direction == "BULLISH" else high_edge + 0.0004
     for k in range(12):
         t0 = base_utc - timedelta(seconds=step_sec * (16 - k))
@@ -50,7 +59,7 @@ def _make_fvg_candles(base_utc: datetime, step_sec: int, direction: str, low_edg
 
 def test_italy_ny_dst_mismatch_and_market_closure():
     settings = load_settings()
-    mar_gap = datetime(2026, 3, 16, 6, 30, tzinfo=timezone.utc)  # 02:30 EDT = 07:30 CET (5h diff)
+    mar_gap = datetime(2026, 3, 16, 6, 30, tzinfo=timezone.utc)
     st = evaluate_session_state(mar_gap, settings.sessions)
     assert st["market_open"] is True and st["notify_eligible"] is True
     assert "07:30:00 Europe/Rome (CET)" in st["rome"] and "02:30 EDT" in st["ny"]
@@ -91,7 +100,7 @@ def test_fvg_detection_mitigation_and_close_invalidation():
     fvgs2 = detect_and_update_fvgs("EURUSD", "H1", bars, 1.08380, {}, min_atr_ratio=0.10, now_utc=t_now + timedelta(hours=1))
     orig_zone = next(z for z in fvgs2 if z.zone_id == target_id)
     assert orig_zone.state == ZoneState.INVALIDATED
-    
+
 
 def test_touch_dedup_overlap_no_ltf_required_and_restart_recovery():
     with tempfile.TemporaryDirectory() as tmp:
@@ -108,51 +117,118 @@ def test_touch_dedup_overlap_no_ltf_required_and_restart_recovery():
         mock.set_tick("EURUSD", 1.08600, t_now)
 
         db = TradingToolDB(db_path)
-        notifier = RecordingNotifier()
-        scanner = MarketScanner(settings, mock, db, notifier)
+        try:
+            notifier = RecordingNotifier()
+            scanner = MarketScanner(settings, mock, db, notifier)
 
-        # Warmup above zone
-        assert scanner.scan_once(now_utc=t_now, warmup_only=True) == []
+            assert scanner.scan_once(now_utc=t_now, warmup_only=True) == []
 
-        # Live tick hits overlapping H1+H4 FVG -> 1 HIGH alert, no LTF confirmation required
-        t1 = t_now + timedelta(seconds=5)
-        mock.set_tick("EURUSD", 1.08480, t1)
-        alerts = scanner.scan_once(now_utc=t1)
-        assert len(alerts) == 1
-        assert alerts[0].priority.value == "HIGH"
-        assert alerts[0].checklist["h1_fvg_reached"] == ChecklistStatus.TRUE.value
-        assert alerts[0].checklist["h4_fvg_reached"] == ChecklistStatus.TRUE.value
-        assert alerts[0].checklist["ltf_m15_m5_m3_confirmation"] == ChecklistStatus.NOT_EVALUATED.value
-        assert "TRADING TOOL" in format_telegram_alert(alerts[0])
+            t1 = t_now + timedelta(seconds=5)
+            mock.set_tick("EURUSD", 1.08480, t1)
+            alerts = scanner.scan_once(now_utc=t1)
+            assert len(alerts) == 1
+            assert alerts[0].priority.value == "HIGH"
+            assert alerts[0].checklist["h1_fvg_reached"] == ChecklistStatus.TRUE.value
+            assert alerts[0].checklist["h4_fvg_reached"] == ChecklistStatus.TRUE.value
+            assert alerts[0].checklist["ltf_m15_m5_m3_confirmation"] == ChecklistStatus.NOT_EVALUATED.value
+            assert "TRADING TOOL" in format_telegram_alert(alerts[0])
 
-        # Staying inside zone -> no duplicate
-        t2 = t1 + timedelta(seconds=5)
-        mock.set_tick("EURUSD", 1.08460, t2)
-        assert scanner.scan_once(now_utc=t2) == []
+            t2 = t1 + timedelta(seconds=5)
+            mock.set_tick("EURUSD", 1.08460, t2)
+            assert scanner.scan_once(now_utc=t2) == []
 
-        # Leave and re-enter -> no duplicate (reentry_alerts=false)
-        t3 = t2 + timedelta(seconds=5)
-        mock.set_tick("EURUSD", 1.08580, t3)
-        scanner.scan_once(now_utc=t3)
-        t4 = t3 + timedelta(seconds=5)
-        mock.set_tick("EURUSD", 1.08470, t4)
-        assert scanner.scan_once(now_utc=t4) == []
+            t3 = t2 + timedelta(seconds=5)
+            mock.set_tick("EURUSD", 1.08580, t3)
+            scanner.scan_once(now_utc=t3)
+            t4 = t3 + timedelta(seconds=5)
+            mock.set_tick("EURUSD", 1.08470, t4)
+            assert scanner.scan_once(now_utc=t4) == []
 
-        # Restart recovery loads persisted zone state -> still no duplicate
-        scanner2 = MarketScanner(settings, mock, db, notifier)
-        scanner2.scan_once(now_utc=t4 + timedelta(seconds=2), warmup_only=True)
-        assert scanner2.scan_once(now_utc=t4 + timedelta(seconds=5)) == []
+            scanner2 = MarketScanner(settings, mock, db, notifier)
+            scanner2.scan_once(now_utc=t4 + timedelta(seconds=2), warmup_only=True)
+            assert scanner2.scan_once(now_utc=t4 + timedelta(seconds=5)) == []
 
-        # Stale data check halts alerts
-        mock.set_tick("EURUSD", 1.08450, t_now - timedelta(minutes=10))
-        scanner2.scan_once(now_utc=t4 + timedelta(seconds=10))
-        assert scanner2.data_stale is True
+            mock.set_tick("EURUSD", 1.08450, t_now - timedelta(minutes=10))
+            scanner2.scan_once(now_utc=t4 + timedelta(seconds=10))
+            assert scanner2.data_stale is True
 
-        # Price jump detection & Telegram callback auth
-        hit, quality = detect_zone_touch(1.0860, 1.0830, 1.0842, 1.0851)
-        assert hit is True and quality == "JUMPED_ACROSS_UNCONFIRMED"
+            hit, quality = detect_zone_touch(1.0860, 1.0830, 1.0842, 1.0851)
+            assert hit is True and quality == "JUMPED_ACROSS_UNCONFIRMED"
 
-        tg = TelegramNotificationProvider("dummy", "12345", ["12345"])
-        assert tg.handle_authorized_callback("99999", "ack:AL_1", lambda a, t: "OK") == "UNAUTHORIZED"
-        assert tg.handle_authorized_callback("12345", "ack:AL_1", lambda a, t: "OK") == "OK"
-        db.close()
+            tg = TelegramNotificationProvider("dummy", "12345", ["12345"])
+            assert tg.handle_authorized_callback("99999", "ack:AL_1", lambda a, t: "OK") == "UNAUTHORIZED"
+            assert tg.handle_authorized_callback("12345", "ack:AL_1", lambda a, t: "OK") == "OK"
+        finally:
+            db.close()
+
+
+def test_liquidity_sweep_reclaim_detection_and_breakout_rejection():
+    t_now = datetime(2026, 12, 9, 8, 0, tzinfo=timezone.utc)
+    level = MarketLevel("EU_ASIA_L", "EURUSD", "ASIAN_LOW", "Asian Session Low", 1.08400, timeframe="M15")
+
+    bars: List[Candle] = []
+    for k in range(10):
+        t0 = t_now - timedelta(minutes=5 * (12 - k))
+        bars.append(Candle(t0, t0 + timedelta(minutes=5), 1.0850, 1.0854, 1.0846, 1.0851, is_closed=True))
+    t_sw = t_now - timedelta(minutes=10)
+    bars.append(Candle(t_sw, t_sw + timedelta(minutes=5), 1.0848, 1.0849, 1.08350, 1.08380, is_closed=True))
+    t_rc = t_now - timedelta(minutes=5)
+    bars.append(Candle(t_rc, t_now, 1.08380, 1.08460, 1.08370, 1.08445, is_closed=True))
+
+    sweeps = detect_liquidity_sweep_reclaims("EURUSD", [level], bars, t_now)
+    assert len(sweeps) == 1
+    assert sweeps[0].direction == "BULLISH"
+    assert sweeps[0].reclaimed is True
+    assert sweeps[0].reclaim_bars == 1
+    assert sweeps[0].sweep_extreme == 1.08350
+
+    bars_breakout = bars[:-1] + [Candle(t_rc, t_now, 1.08380, 1.08395, 1.08320, 1.08340, is_closed=True)]
+    assert detect_liquidity_sweep_reclaims("EURUSD", [level], bars_breakout, t_now) == []
+
+
+def test_scanner_emits_and_deduplicates_sweep_alerts_across_restarts():
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = os.path.join(tmp, "tt_sweep.sqlite")
+        settings = load_settings()
+        settings.db_path = db_path
+        for k in settings.assets:
+            settings.assets[k]["enabled"] = (k == "EURUSD")
+
+        t0 = datetime(2026, 12, 9, 8, 0, tzinfo=timezone.utc)
+        mock = MockMarketDataProvider(ref_utc=t0)
+
+        d1_prev = Candle(t0 - timedelta(days=2), t0 - timedelta(days=1), 1.0850, 1.09000, 1.08200, 1.0860, is_closed=True)
+        d1_curr = Candle(t0 - timedelta(hours=8), t0 + timedelta(hours=16), 1.0860, 1.09050, 1.0855, 1.0895, is_closed=False)
+        mock.set_candles("EURUSD", "D1", [d1_prev, d1_curr])
+
+        m5_base: List[Candle] = []
+        for k in range(12):
+            bt = t0 - timedelta(minutes=5 * (13 - k))
+            m5_base.append(Candle(bt, bt + timedelta(minutes=5), 1.0890, 1.0894, 1.0886, 1.0891, is_closed=True))
+        mock.set_candles("EURUSD", "M5", m5_base)
+        mock.set_tick("EURUSD", 1.08920, t0)
+
+        db = TradingToolDB(db_path)
+        try:
+            notifier = RecordingNotifier()
+            scanner = MarketScanner(settings, mock, db, notifier)
+            assert scanner.scan_once(now_utc=t0, warmup_only=True) == []
+
+            t1 = t0 + timedelta(minutes=5)
+            m5_swept = m5_base + [Candle(t0, t1, 1.0891, 1.09060, 1.0890, 1.08970, is_closed=True)]
+            mock.set_candles("EURUSD", "M5", m5_swept)
+            mock.set_tick("EURUSD", 1.08970, t1)
+
+            alerts = scanner.scan_once(now_utc=t1)
+            sweep_alerts = [a for a in alerts if a.event_type == AlertEventType.LIQUIDITY_SWEEP]
+            assert len(sweep_alerts) == 1
+            assert sweep_alerts[0].priority.value == "HIGH"
+            assert sweep_alerts[0].checklist["pdh_swept"] == ChecklistStatus.TRUE.value
+            assert sweep_alerts[0].checklist["ltf_m15_m5_m3_confirmation"] == ChecklistStatus.NOT_EVALUATED.value
+
+            assert [a for a in scanner.scan_once(now_utc=t1 + timedelta(seconds=5)) if a.event_type == AlertEventType.LIQUIDITY_SWEEP] == []
+            scanner2 = MarketScanner(settings, mock, db, notifier)
+            scanner2.scan_once(now_utc=t1 + timedelta(seconds=10), warmup_only=True)
+            assert [a for a in scanner2.scan_once(now_utc=t1 + timedelta(seconds=15)) if a.event_type == AlertEventType.LIQUIDITY_SWEEP] == []
+        finally:
+            db.close()

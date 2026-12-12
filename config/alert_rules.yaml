@@ -21,3 +21,11 @@ notifications:
   reentry_alerts: false                  # Default OFF (one first-touch alert per unique zone)
   combine_overlapping_h1_h4: true
   cooldown_seconds_per_asset_event: 300
+
+liquidity_sweeps:
+  categories: ["ASIAN_HIGH", "ASIAN_LOW", "LONDON_HIGH", "LONDON_LOW", "PDH", "PDL"]
+  confirm_timeframe: "M5"           # Closed M5 candles confirm sweep + reclaim
+  min_penetration_atr_mult: 0.10    # Sweep wick must exceed level by >= 0.10 * M5 ATR(14)
+  max_reclaim_bars: 3               # Reclaim close must occur on sweep candle or within next 3 closed M5 bars
+  require_reclaim: true             # Require close back inside level before alerting
+  priority_categories: ["PDH", "PDL", "ASIAN_HIGH", "ASIAN_LOW"]

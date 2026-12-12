@@ -6,7 +6,7 @@ from typing import Any, Callable, Dict, List
 
 import requests
 
-from core.models import AlertEvent, ChecklistStatus
+from core.models import AlertEvent, AlertEventType, ChecklistStatus
 
 log = logging.getLogger("trading_tool.telegram")
 
@@ -18,44 +18,96 @@ class NotificationProvider(ABC):
 
 def format_telegram_alert(event: AlertEvent) -> str:
     ck = event.checklist
-    sym = lambda v: "✓" if v == ChecklistStatus.TRUE.value else ("○" if v == ChecklistStatus.FALSE.value else "—")
     dec = 2 if event.current_price > 50 else 5
+
+    def status_icon(val: str) -> str:
+        if val == ChecklistStatus.TRUE.value:
+            return "✅"
+        if val == ChecklistStatus.FALSE.value:
+            return "❌"
+        if val == ChecklistStatus.NOT_EVALUATED.value:
+            return "⏳"
+        return "⚪"
+
+    def dir_badge(val: str) -> str:
+        v = (val or "UNKNOWN").upper()
+        if v == "BULLISH":
+            return "🟢 Bullish"
+        if v == "BEARISH":
+            return "🔴 Bearish"
+        if v == "NEUTRAL":
+            return "🟡 Neutral"
+        return "⚪ Unknown"
+
+    prio_badge = {
+        "HIGH": "🔥 HIGH",
+        "STANDARD": "⚡ STANDARD",
+        "INFORMATIONAL": "ℹ️ INFO",
+    }.get(event.priority.value, event.priority.value)
+
     zone_str = (
-        f"{event.zone_low:.{dec}f}–{event.zone_high:.{dec}f}"
+        f"{event.zone_low:.{dec}f} – {event.zone_high:.{dec}f}"
         if (event.zone_low is not None and event.zone_high is not None)
         else f"{event.current_price:.{dec}f}"
     )
-    touch_note = "First touch" if ck.get("first_mitigation") == "TRUE" else event.touch_quality.replace("_", " ").title()
+
+    touch_note = (
+        "🎯 First touch"
+        if ck.get("first_mitigation") == ChecklistStatus.TRUE.value
+        else f"📍 {event.touch_quality.replace('_', ' ').title()}"
+    )
     if event.touch_quality == "JUMPED_ACROSS_UNCONFIRMED":
-        touch_note = "Price jumped across zone (exact touch unconfirmed)"
+        touch_note = "⚠️ Price jumped across zone (touch unconfirmed)"
+
+    if event.event_type == AlertEventType.LIQUIDITY_SWEEP and event.metadata:
+        lvl_px = float(event.metadata.get("level_price", event.current_price))
+        ext_px = float(event.metadata.get("sweep_extreme", event.current_price))
+        rec_px = float(event.metadata.get("reclaim_close", event.current_price))
+        rec_bars = event.metadata.get("reclaim_bars", 0)
+        poi_block = (
+            f"<b>💧 LIQUIDITY SWEEP &amp; RECLAIM</b>\n"
+            f"• Event: <b>{event.zone_label}</b>\n"
+            f"• Swept Level: <code>{lvl_px:.{dec}f}</code>  →  Extreme: <code>{ext_px:.{dec}f}</code>\n"
+            f"• Reclaim Close: <code>{rec_px:.{dec}f}</code> ({rec_bars} M5 bars)\n"
+            f"• Live Price: <code>{event.current_price:.{dec}f}</code>  (Spread: <code>{event.spread:.{dec}f}</code>)\n"
+        )
+    else:
+        poi_block = (
+            f"<b>🎯 POINT OF INTEREST</b>\n"
+            f"• Type: <b>{event.zone_label}</b>\n"
+            f"• Zone: <code>{zone_str}</code>\n"
+            f"• Price: <code>{event.current_price:.{dec}f}</code>  (Spread: <code>{event.spread:.{dec}f}</code>)\n"
+            f"• Status: {touch_note}\n"
+        )
+
+    h4_struct = ck.get("h4_structure", "UNKNOWN")
+    h4_icon = "✅" if h4_struct in ("BULLISH", "BEARISH") else "⚪"
 
     return (
-        f"<b>TRADING TOOL — {event.event_type.value.replace('_', ' ')}</b> [{event.priority.value}]\n"
-        f"Asset: <b>{event.asset}</b> (<code>{event.broker_symbol}</code>)\n"
-        f"Time: {event.time_rome_str}\n"
-        f"Session: {event.session_name}\n\n"
-        f"<b>MARKET CONTEXT</b>\n"
-        f"Weekly candle (provisional): {ck.get('weekly_candle_direction', 'UNKNOWN')}\n"
-        f"Daily candle (provisional): {ck.get('daily_candle_direction', 'UNKNOWN')}\n"
-        f"H4 structure: {ck.get('h4_structure', 'UNKNOWN')}\n"
-        f"H1 structure: {ck.get('h1_structure', 'UNKNOWN')}\n"
-        f"Overall context: {event.overall_context}\n\n"
-        f"<b>POINT OF INTEREST</b>\n"
-        f"Type: {event.zone_label}\n"
-        f"Zone: <code>{zone_str}</code>\n"
-        f"Current price: <code>{event.current_price:.{dec}f}</code> (Spread: {event.spread:.5g})\n"
-        f"Status: {touch_note}\n\n"
-        f"<b>CHECKLIST</b>\n"
-        f"{sym(ck.get('weekly_candle_above_open', 'UNKNOWN'))} Weekly candle above open\n"
-        f"{sym(ck.get('daily_candle_above_open', 'UNKNOWN'))} Daily candle above open\n"
-        f"{'✓' if ck.get('h4_structure') == 'BULLISH' else ('○' if ck.get('h4_structure') == 'BEARISH' else '—')} H4 structure ({ck.get('h4_structure', 'UNKNOWN')})\n"
-        f"{sym(ck.get('h1_fvg_reached', 'FALSE'))} H1 FVG reached\n"
-        f"{sym(ck.get('h4_fvg_reached', 'FALSE'))} H4 FVG reached\n"
-        f"{sym(ck.get('asian_low_swept', 'UNKNOWN'))} Asian low swept | {sym(ck.get('asian_high_swept', 'UNKNOWN'))} Asian high swept\n"
-        f"{sym(ck.get('london_low_swept', 'UNKNOWN'))} London low swept | {sym(ck.get('london_high_swept', 'UNKNOWN'))} London high swept\n"
-        f"— Lower-timeframe confirmation ({ck.get('ltf_m15_m5_m3_confirmation', 'NOT_EVALUATED')})\n\n"
-        f"<i>Attention required: Price has reached an important higher-timeframe area.\n"
-        f"Review M15, M5 and M3 before making any trading decision.</i>"
+        f"<b>TRADING TOOL · {prio_badge} · {event.asset}</b> (<code>{event.broker_symbol}</code>)\n"
+        f"<b>{event.event_type.value.replace('_', ' ').title()}</b>\n"
+        f"🕒 {event.time_rome_str}  |  🏛 {event.session_name}\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"<b>📊 MARKET CONTEXT</b>\n"
+        f"• Weekly (forming): {dir_badge(ck.get('weekly_candle_direction', 'UNKNOWN'))}\n"
+        f"• Daily (forming): {dir_badge(ck.get('daily_candle_direction', 'UNKNOWN'))}\n"
+        f"• H4 Structure: {dir_badge(h4_struct)}\n"
+        f"• H1 Structure: {dir_badge(ck.get('h1_structure', 'UNKNOWN'))}\n"
+        f"• Summary: <i>{event.overall_context}</i>\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"{poi_block}"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"<b>📋 CHECKLIST</b>\n"
+        f"{status_icon(ck.get('weekly_candle_above_open', 'UNKNOWN'))} Weekly candle above open\n"
+        f"{status_icon(ck.get('daily_candle_above_open', 'UNKNOWN'))} Daily candle above open\n"
+        f"{h4_icon} H4 structure: {dir_badge(h4_struct)}\n"
+        f"{status_icon(ck.get('h1_fvg_reached', 'FALSE'))} H1 FVG reached\n"
+        f"{status_icon(ck.get('h4_fvg_reached', 'FALSE'))} H4 FVG reached\n"
+        f"{status_icon(ck.get('asian_low_swept', 'UNKNOWN'))} Asian Low swept  ·  {status_icon(ck.get('asian_high_swept', 'UNKNOWN'))} Asian High swept\n"
+        f"{status_icon(ck.get('london_low_swept', 'UNKNOWN'))} London Low swept  ·  {status_icon(ck.get('london_high_swept', 'UNKNOWN'))} London High swept\n"
+        f"{status_icon(ck.get('ltf_m15_m5_m3_confirmation', 'NOT_EVALUATED'))} M15 / M5 / M3 confirmation (manual)\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"<i>Review M15, M5, and M3 before making any discretionary decision.</i>"
     )
 
 
@@ -111,7 +163,9 @@ class TelegramNotificationProvider(NotificationProvider):
                 time.sleep(2 * attempt)
         return False
 
-    def handle_authorized_callback(self, sender_chat_id: str, callback_data: str, on_action: Callable[[str, str], str]) -> str:
+    def handle_authorized_callback(
+        self, sender_chat_id: str, callback_data: str, on_action: Callable[[str, str], str]
+    ) -> str:
         if str(sender_chat_id) not in self._allowed:
             log.warning("Unauthorized Telegram callback blocked from chat_id=%s", sender_chat_id)
             return "UNAUTHORIZED"

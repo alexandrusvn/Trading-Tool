@@ -148,13 +148,38 @@ def create_app(settings: AppSettings, db: TradingToolDB, scanner: MarketScanner)
     @app.post("/api/trading-tool/alerts/test", dependencies=[Depends(require_auth)])
     def send_test_alert() -> Dict[str, Any]:
         now = datetime.now(timezone.utc)
+        snap = scanner.latest_snapshots.get("EURUSD")
+        px = snap["price"] if snap else 1.08495
+        sp = snap["spread"] if snap else 0.00008
+        w1_dir = snap["weekly_dir"] if snap else "BULLISH"
+        d1_dir = snap["daily_dir"] if snap else "BULLISH"
+        h4_st = snap["h4_structure"] if snap else "BULLISH"
+        h1_st = snap["h1_structure"] if snap else "BEARISH"
+        ctx_txt = snap["overall_context"] if snap else "Bullish H4 with H1 bearish retracement"
+
         ev = AlertEvent(
-            f"TEST_{int(now.timestamp())}", "EURUSD", "EURUSD", AlertEventType.LEVEL_REACHED,
-            AlertPriority.INFORMATIONAL, "H1", "Test Notification — Trading Tool V1.0", None,
-            "Test H1 Bullish FVG", 1.08420, 1.08510, 1.08495, 1.08495, 1.08503, 0.00008,
-            "EXACT_TOUCH", "Test", now, format_short_rome(now, settings.display_timezone),
-            "Test notification — verify Telegram delivery & Rome time",
-            {"ltf_m15_m5_m3_confirmation": "NOT_EVALUATED"},
+            f"TEST_{int(now.timestamp())}", "EURUSD", snap["broker_symbol"] if snap else "EURUSD",
+            AlertEventType.LEVEL_REACHED, AlertPriority.HIGH, "H1",
+            "Test Notification — Trading Tool V1.0", None, "H1 Bullish FVG (Test)",
+            round(px - 0.00070, 5), round(px + 0.00020, 5), px, px, round(px + sp, 5), sp,
+            "EXACT_TOUCH", "Test Preview", now, format_short_rome(now, settings.display_timezone),
+            ctx_txt,
+            {
+                "weekly_candle_direction": w1_dir,
+                "daily_candle_direction": d1_dir,
+                "weekly_candle_above_open": "TRUE" if w1_dir == "BULLISH" else "FALSE",
+                "daily_candle_above_open": "TRUE" if d1_dir == "BULLISH" else "FALSE",
+                "h4_structure": h4_st,
+                "h1_structure": h1_st,
+                "h1_fvg_reached": "TRUE",
+                "h4_fvg_reached": "FALSE",
+                "first_mitigation": "TRUE",
+                "asian_low_swept": "TRUE",
+                "asian_high_swept": "FALSE",
+                "london_low_swept": "FALSE",
+                "london_high_swept": "FALSE",
+                "ltf_m15_m5_m3_confirmation": "NOT_EVALUATED",
+            },
         )
         ok = scanner.notifier.send_alert(ev, "OANDA:EURUSD")
         return {"ok": ok, "alert_id": ev.alert_id}
