@@ -1,0 +1,23 @@
+price_convention: "BID"                  # Matches MT5 Bid chart candles (Ask & spread still logged)
+pivot_left_bars: 3
+pivot_right_bars: 3
+enable_choch: true
+equilibrium_tolerance_pct: 5.0           # 45% - 55% = Equilibrium
+
+fvg:
+  timeframes: ["H1", "H4"]
+  min_atr_ratio: 0.10                    # Provisional default (not a proven HTF filter)
+  max_age_hours_h1: 72
+  max_age_hours_h4: 240
+  invalidation_requires_close_beyond_distal: true
+  approaching_atr_distance: 0.25
+
+notifications:
+  level_reached: true                    # Primary ON
+  approaching_level: false               # Default OFF
+  liquidity_sweep: true                  # Default ON
+  structural_reaction: false             # Default OFF
+  invalidation_watched_only: true        # Default ON for manually watched zones
+  reentry_alerts: false                  # Default OFF (one first-touch alert per unique zone)
+  combine_overlapping_h1_h4: true
+  cooldown_seconds_per_asset_event: 300

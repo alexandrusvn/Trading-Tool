@@ -1,0 +1,30 @@
+display_timezone: "Europe/Rome"
+ict_timezone: "America/New_York"
+london_local_timezone: "Europe/London"
+all_market_hours_monitoring: false
+
+windows:
+  ASIAN_RANGE:
+    label: "Asian Range (Context Only)"
+    tz: "America/New_York"
+    start: "20:00"
+    end: "00:00"
+    notify_enabled: false
+  LONDON_KZ:
+    label: "London Killzone"
+    tz: "America/New_York"
+    start: "02:00"
+    end: "05:00"
+    notify_enabled: true
+  NY_MORNING:
+    label: "New York Morning"
+    tz: "America/New_York"
+    start: "07:00"
+    end: "12:00"
+    notify_enabled: true
+  US_CASH_OPEN_MARKER:
+    label: "US Equity Cash Open (09:30 NY)"
+    tz: "America/New_York"
+    start: "09:30"
+    end: "09:35"
+    notify_enabled: false

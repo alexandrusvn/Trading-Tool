@@ -1,0 +1,41 @@
+assets:
+  EURUSD:
+    display_name: "EUR / USD"
+    instrument_type: "FX_CFD"
+    underlying_note: "Spot FX Broker CFD"
+    broker_symbol: "EURUSD"
+    aliases: ["EURUSD", "EURUSDm", "EURUSD.r", "EURUSD.raw", "EURUSD+"]
+    tradingview_symbol: "OANDA:EURUSD"
+    enabled: true
+  GBPUSD:
+    display_name: "GBP / USD"
+    instrument_type: "FX_CFD"
+    underlying_note: "Spot FX Broker CFD"
+    broker_symbol: "GBPUSD"
+    aliases: ["GBPUSD", "GBPUSDm", "GBPUSD.r", "GBPUSD.raw", "GBPUSD+"]
+    tradingview_symbol: "OANDA:GBPUSD"
+    enabled: true
+  XAUUSD:
+    display_name: "Gold (XAU / USD)"
+    instrument_type: "METAL_CFD"
+    underlying_note: "Spot Gold Broker CFD"
+    broker_symbol: "XAUUSD"
+    aliases: ["XAUUSD", "XAUUSDm", "XAUUSD.r", "GOLD", "GOLDm"]
+    tradingview_symbol: "OANDA:XAUUSD"
+    enabled: true
+  NQ:
+    display_name: "NASDAQ 100 (CFD)"
+    instrument_type: "INDEX_CFD"
+    underlying_note: "Broker Index CFD (USTEC) — distinct from CME NQ1! futures"
+    broker_symbol: "USTEC"
+    aliases: ["USTEC", "NAS100", "US100", "NQ100", "NDX100", "USTEC.cash", "US100.cash"]
+    tradingview_symbol: "CAPITALCOM:US100"
+    enabled: true
+  ES:
+    display_name: "S&P 500 (CFD)"
+    instrument_type: "INDEX_CFD"
+    underlying_note: "Broker Index CFD (US500) — distinct from CME ES1! futures"
+    broker_symbol: "US500"
+    aliases: ["US500", "SPX500", "SP500", "US500.cash", "SPX500.cash"]
+    tradingview_symbol: "CAPITALCOM:US500"
+    enabled: true

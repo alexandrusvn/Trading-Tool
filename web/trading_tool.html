@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trading Tool V1.0 — Liquid Glass HTF Monitor</title>
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      --bg-base: #070b14;
+      --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 100%);
+      --glass-sub: rgba(255, 255, 255, 0.045);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+      --glass-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+      --text: #f5f7fa;
+      --muted: rgba(235, 240, 250, 0.58);
+      --blue: #5ac8fa;
+      --accent: #0a84ff;
+      --green: #30d158;
+      --red: #ff453a;
+      --amber: #ffd60a;
+      --radius-lg: 24px;
+      --radius-md: 16px;
+      --radius-pill: 999px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background-color: var(--bg-base);
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Ambient iOS Liquid Mesh Background */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+      background: radial-gradient(circle at 12% 10%, #102447 0%, transparent 45%),
+                  radial-gradient(circle at 86% 18%, #1d1544 0%, transparent 42%),
+                  radial-gradient(circle at 72% 85%, #08303b 0%, transparent 48%),
+                  #060911;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(85px);
+      opacity: 0.42;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 420px; height: 420px; background: #0a84ff; top: -110px; left: -90px; }
+    .orb-2 { width: 380px; height: 380px; background: #5e5ce6; top: 18%; right: -100px; animation-delay: -6s; }
+    .orb-3 { width: 360px; height: 360px; background: #30d158; bottom: -120px; left: 32%; opacity: 0.24; animation-delay: -11s; }
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(35px, 28px) scale(1.08); }
+    }
+
+    /* Liquid Glass Container */
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(185%);
+      -webkit-backdrop-filter: blur(28px) saturate(185%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow), var(--glass-highlight);
+    }
+
+    header {
+      position: sticky;
+      top: 12px;
+      z-index: 20;
+      max-width: 1440px;
+      margin: 12px auto 0;
+      padding: 14px 20px;
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-title { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+    .brand-sub { color: var(--muted); font-weight: 500; font-size: 13px; margin-left: 6px; }
+    #clockLine { font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    main {
+      max-width: 1440px;
+      margin: 16px auto 36px;
+      padding: 0 12px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1.52fr 1fr; gap: 16px; }
+    @media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      overflow-x: auto;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Pill Badges & Buttons */
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      color: var(--text);
+    }
+    .badge.ok { background: rgba(48, 209, 88, 0.16); border-color: rgba(48, 209, 88, 0.4); color: #5ef083; }
+    .badge.warn { background: rgba(255, 214, 10, 0.15); border-color: rgba(255, 214, 10, 0.38); color: #ffe14d; }
+    .badge.bad { background: rgba(255, 69, 58, 0.18); border-color: rgba(255, 69, 58, 0.42); color: #ff6961; }
+
+    button, select, input {
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: var(--radius-pill);
+      padding: 7px 14px;
+      backdrop-filter: blur(16px);
+      transition: all 0.2s var(--ease);
+      outline: none;
+    }
+    input { border-radius: 12px; cursor: text; }
+    select { padding-right: 12px; cursor: pointer; }
+    select option { background: #121826; color: #f5f7fa; }
+    button { cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+    button:hover { background: rgba(255, 255, 255, 0.17); border-color: rgba(90, 200, 250, 0.55); transform: translateY(-1px); }
+    button:active { transform: scale(0.97); }
+    button.primary { background: rgba(10, 132, 255, 0.35); border-color: rgba(90, 200, 250, 0.55); }
+
+    /* iOS Segmented Control for Timeframes */
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: var(--radius-pill);
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      gap: 2px;
+    }
+    .segmented button {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .segmented button:hover { transform: none; color: var(--text); background: rgba(255, 255, 255, 0.06); }
+    .segmented button.active {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+
+    /* Tables */
+    table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 12.5px; }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      padding: 6px 10px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      background: rgba(255, 255, 255, 0.025);
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    td:first-child { border-left: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px 0 0 12px; }
+    td:last-child { border-right: 1px solid rgba(255, 255, 255, 0.05); border-radius: 0 12px 12px 0; }
+    tr.clickable:hover td { background: rgba(255, 255, 255, 0.08); cursor: pointer; }
+    tr.selected td {
+      background: rgba(10, 132, 255, 0.16);
+      border-top-color: rgba(90, 200, 250, 0.4);
+      border-bottom-color: rgba(90, 200, 250, 0.4);
+    }
+
+    code { font-family: "SF Mono", ui-monospace, Consolas, monospace; font-size: 12px; }
+    .bull { color: var(--green); font-weight: 600; }
+    .bear { color: var(--red); font-weight: 600; }
+    .neut { color: var(--amber); font-weight: 600; }
+
+    /* HTF Sub-Cards with Range Progress Bar */
+    .htf-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 720px) { .htf-grid { grid-template-columns: repeat(2, 1fr); } }
+    .mini {
+      background: var(--glass-sub);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      font-size: 11.8px;
+      line-height: 1.55;
+    }
+    .range-track {
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 6px 0 5px;
+      overflow: hidden;
+      position: relative;
+    }
+    .range-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--green), var(--blue), var(--red));
+    }
+
+    #chartBox {
+      width: 100%;
+      height: 380px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      margin-bottom: 5px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .check-item:hover { background: rgba(255, 255, 255, 0.07); }
+    .check-item input { accent-color: var(--blue); width: 15px; height: 15px; }
+  </style>
+</head>
+<body>
+<div class="ambient-bg">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<header class="glass">
+  <div>
+    <div><span class="brand-title">Trading Tool V1.0</span><span class="brand-sub">HTF Market Watch · Alert-Only</span></div>
+    <div id="clockLine">Loading Italy &amp; NY session clock…</div>
+  </div>
+  <div class="btn-row">
+    <span id="connBadge" class="badge">Connecting…</span>
+    <span id="sessBadge" class="badge">Session…</span>
+    <button onclick="setApiKey()">API Key</button>
+    <button onclick="togglePause()" id="pauseBtn">Pause Alerts</button>
+    <button class="primary" onclick="sendTestAlert()">Send Test Alert</button>
+  </div>
+</header>
+
+<main>
+  <section class="card glass">
+    <h2>Market Overview <span style="color:var(--muted);font-weight:400;font-size:12px;">Click an asset to inspect correlated HTF structure &amp; FVGs</span></h2>
+    <table>
+      <thead>
+        <tr><th>Asset</th><th>Price</th><th>W1 (Prov.)</th><th>D1 (Prov.)</th><th>H4 Struct</th><th>H1 Struct</th><th>Overall Context</th><th>Nearest POI</th><th>Dist</th><th>Status</th></tr>
+      </thead>
+      <tbody id="overviewBody"></tbody>
+    </table>
+  </section>
+
+  <div class="grid-2">
+    <section class="card glass">
+      <div class="btn-row" style="justify-content:space-between;margin-bottom:12px;">
+        <h2 style="margin:0;">Live Chart — <span id="chartTitle">EURUSD (H1)</span></h2>
+        <div class="segmented" id="tfSwitcher">
+          <button data-tf="H4" onclick="setTf('H4')">H4</button>
+          <button data-tf="H1" class="active" onclick="setTf('H1')">H1</button>
+          <button data-tf="M15" onclick="setTf('M15')">M15</button>
+          <button data-tf="M5" onclick="setTf('M5')">M5</button>
+          <button data-tf="M3" onclick="setTf('M3')">M3</button>
+        </div>
+      </div>
+      <div id="chartBox"></div>
+    </section>
+
+    <section class="card glass">
+      <h2>HTF Candle Context · <span id="ctxAsset" style="color:var(--text);">EURUSD</span></h2>
+      <div class="htf-grid" id="htfCards"></div>
+
+      <h2 style="margin-top:16px;">Personal Discretionary Checklist <span style="color:var(--muted);font-weight:400;font-size:11.5px;">Manual only</span></h2>
+      <div>
+        <label class="check-item"><input type="checkbox" id="pc1"> Chart reviewed (M15 / M5 / M3)</label>
+        <label class="check-item"><input type="checkbox" id="pc2"> Higher-timeframe context &amp; conflicts understood</label>
+        <label class="check-item"><input type="checkbox" id="pc3"> Liquidity sweep confirmed manually</label>
+        <label class="check-item"><input type="checkbox" id="pc4"> Lower-timeframe confirmation observed</label>
+        <label class="check-item"><input type="checkbox" id="pc5"> Risk assessed (no auto-execution)</label>
+        <label class="check-item"><input type="checkbox" id="pc6"> Entry / No-Trade decision finalized</label>
+      </div>
+      <div class="btn-row" style="margin-top:10px;">
+        <select id="jDecision"><option value="NO_TRADE">No Trade</option><option value="LONG">Manual Long</option><option value="SHORT">Manual Short</option></select>
+        <input id="jNotes" placeholder="Short journal note…" style="flex:1;" />
+        <button class="primary" onclick="saveJournal()">Log Decision</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid-2">
+    <section class="card glass">
+      <div class="btn-row" style="justify-content:space-between;margin-bottom:10px;">
+        <h2 style="margin:0;">Active H1 / H4 FVGs &amp; Key Levels</h2>
+        <div class="btn-row">
+          <select id="tfFilter" onchange="renderAssetDetails()"><option value="ALL">All TFs</option><option value="H1">H1</option><option value="H4">H4</option></select>
+          <select id="dirFilter" onchange="renderAssetDetails()"><option value="ALL">Both Dirs</option><option value="BULLISH">Bullish</option><option value="BEARISH">Bearish</option></select>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>TF</th><th>Dir</th><th>Zone</th><th>CE 50%</th><th>State</th><th>Mit %</th><th>Dist</th></tr></thead>
+        <tbody id="fvgBody"></tbody>
+      </table>
+      <div class="btn-row" style="margin-top:12px;">
+        <input id="clLabel" placeholder="Custom level label" />
+        <input id="clPrice" type="number" step="any" placeholder="Price" style="width:130px;" />
+        <button onclick="addCustomLevel()">+ Add Custom Level</button>
+      </div>
+    </section>
+
+    <section class="card glass">
+      <h2>Notification Center (Recent HTF Alerts)</h2>
+      <table>
+        <thead><tr><th>Rome Time</th><th>Asset</th><th>Priority</th><th>POI</th><th>Actions</th></tr></thead>
+        <tbody id="alertsBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="card glass">
+    <h2>Settings &amp; Upcoming Sessions (Europe/Rome)</h2>
+    <div id="upcomingSessions" class="btn-row" style="margin-bottom:12px;"></div>
+    <div class="btn-row" id="settingsControls"></div>
+  </section>
+</main>
+
+<script>
+let selectedAsset = "EURUSD", selectedTf = "H1", assetsMap = {}, paused = false;
+let chart, candleSeries, priceLines = [];
+
+function apiHeaders(json = false) {
+  const h = {};
+  const k = localStorage.getItem("tt_api_key");
+  if (k) h["X-API-Key"] = k;
+  if (json) h["Content-Type"] = "application/json";
+  return h;
+}
+function setApiKey() {
+  const cur = localStorage.getItem("tt_api_key") || "";
+  const val = prompt("Enter TRADING_TOOL_API_KEY (leave blank for default local dev):", cur);
+  if (val !== null) localStorage.setItem("tt_api_key", val.trim());
+}
+
+function initChart() {
+  const el = document.getElementById("chartBox");
+  chart = LightweightCharts.createChart(el, {
+    layout: { background: { color: "rgba(8, 12, 22, 0.72)" }, textColor: "rgba(235, 240, 250, 0.78)" },
+    grid: { vertLines: { color: "rgba(255,255,255,0.05)" }, horzLines: { color: "rgba(255,255,255,0.05)" } },
+    rightPriceScale: { borderColor: "rgba(255,255,255,0.10)" },
+    timeScale: { borderColor: "rgba(255,255,255,0.10)", timeVisible: true, secondsVisible: false },
+  });
+  candleSeries = chart.addCandlestickSeries({
+    upColor: "#30d158", downColor: "#ff453a",
+    borderVisible: false, wickUpColor: "#30d158", wickDownColor: "#ff453a",
+  });
+  new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth, height: el.clientHeight })).observe(el);
+}
+
+function dirCls(v){ return v === "BULLISH" ? "bull" : (v === "BEARISH" ? "bear" : "neut"); }
+
+async function loadStatusAndAlerts() {
+  const st = await (await fetch("/api/trading-tool/status")).json();
+  paused = st.paused;
+  document.getElementById("pauseBtn").innerText = paused ? "Resume Alerts" : "Pause Alerts";
+  document.getElementById("clockLine").innerText = `Italy: ${st.session.rome}  ·  NY: ${st.session.ny}  ·  London: ${st.session.london}`;
+  const cb = document.getElementById("connBadge");
+  cb.className = "badge " + (st.connected && !st.data_stale ? "ok" : "bad");
+  cb.innerText = st.data_stale ? "DATA STALE" : (st.connected ? `${st.data_provider.toUpperCase()} Connected` : "Disconnected");
+  const sb = document.getElementById("sessBadge");
+  sb.className = "badge " + (st.session.notify_eligible ? "ok" : "warn");
+  sb.innerText = `${st.session.primary_session} (${st.session.notify_eligible ? "Notify ON" : "Context Only"})`;
+
+  document.getElementById("upcomingSessions").innerHTML = st.session.upcoming.map(u =>
+    `<span class="badge">${u.label}: <b>${u.rome_window}</b></span>`
+  ).join("");
+
+  const al = await (await fetch("/api/trading-tool/alerts?limit=25")).json();
+  document.getElementById("alertsBody").innerHTML = al.alerts.length ? al.alerts.map(a => `
+    <tr>
+      <td>${a.time_rome}</td><td><b>${a.asset}</b></td>
+      <td><span class="badge ${a.priority==='HIGH'?'warn':''}">${a.priority}</span></td>
+      <td>${a.zone_label}</td>
+      <td>${a.acknowledged ? '✓ Ack' : `<button onclick="ackAlert('${a.alert_id}')">Ack</button> <button onclick="snoozeAlert('${a.alert_id}')">30m</button>`}</td>
+    </tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted)">No alerts triggered yet. Monitoring HTF zones…</td></tr>`;
+}
+
+function renderOverview(assets) {
+  assets.forEach(a => assetsMap[a.asset] = a);
+  document.getElementById("overviewBody").innerHTML = assets.map(a => `
+    <tr class="clickable ${a.asset === selectedAsset ? 'selected' : ''}" onclick="selectAsset('${a.asset}')">
+      <td><b>${a.asset}</b> <span style="color:var(--muted);font-size:11px">${a.broker_symbol}</span></td>
+      <td><code>${Number(a.price).toFixed(a.digits)}</code></td>
+      <td class="${dirCls(a.weekly_dir)}">${a.weekly_dir}</td>
+      <td class="${dirCls(a.daily_dir)}">${a.daily_dir}</td>
+      <td class="${dirCls(a.h4_structure)}">${a.h4_structure}</td>
+      <td class="${dirCls(a.h1_structure)}">${a.h1_structure}</td>
+      <td>${a.overall_context}</td>
+      <td>${a.nearest_poi}</td>
+      <td><code>${a.distance_to_poi !== null ? Number(a.distance_to_poi).toFixed(a.digits) : "—"}</code></td>
+      <td><span class="badge ${a.stale?'bad':(a.muted?'warn':'ok')}">${a.stale?'STALE':(a.muted?'MUTED':'WATCHING')}</span></td>
+    </tr>`).join("");
+  renderAssetDetails();
+}
+
+function renderAssetDetails() {
+  const a = assetsMap[selectedAsset];
+  if (!a) return;
+  document.getElementById("ctxAsset").innerText = `${a.asset} (${a.underlying_note})`;
+  document.getElementById("htfCards").innerHTML = ["W1","D1","H4","H1"].map(tf => {
+    const c = a.candles_context[tf], s = a.structures[tf];
+    const pct = c.range_position_pct ?? 50;
+    return `<div class="mini">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <b>${tf}</b><span style="color:var(--muted);font-size:10.5px;">${c.is_forming_provisional?'Forming':'Closed'}</span>
+      </div>
+      <div>Candle: <span class="${dirCls(c.forming_direction)}">${c.forming_direction}</span></div>
+      <div>Struct: <span class="${dirCls(s.bias)}">${s.bias}</span></div>
+      <div class="range-track"><div class="range-fill" style="width:${Math.max(4, Math.min(100, pct))}%"></div></div>
+      <div><b>${c.range_position_pct ?? "—"}%</b> <span style="color:var(--muted)">(${c.zone_position})</span></div>
+      <div style="color:var(--muted);font-size:10.8px;margin-top:2px;">O:${c.open.toFixed(a.digits)} · H:${c.high.toFixed(a.digits)} · L:${c.low.toFixed(a.digits)}</div>
+    </div>`;
+  }).join("");
+
+  const tfF = document.getElementById("tfFilter").value, dirF = document.getElementById("dirFilter").value;
+  const fvgs = (a.fvgs || []).filter(z => (tfF === "ALL" || z.timeframe === tfF) && (dirF === "ALL" || z.direction === dirF));
+  document.getElementById("fvgBody").innerHTML = fvgs.length ? fvgs.slice(0, 14).map(z => `
+    <tr>
+      <td><b>${z.timeframe}</b></td><td class="${dirCls(z.direction)}">${z.direction}</td>
+      <td><code>${z.lower.toFixed(a.digits)}–${z.upper.toFixed(a.digits)}</code></td>
+      <td><code>${z.ce_50.toFixed(a.digits)}</code></td>
+      <td>${z.state}</td><td>${z.mitigation_pct}%</td><td><code>${Number(z.distance).toFixed(a.digits)}</code></td>
+    </tr>`).join("") : `<tr><td colspan="7" style="color:var(--muted)">No FVGs match this filter.</td></tr>`;
+}
+
+async function loadChart() {
+  const a = assetsMap[selectedAsset];
+  const digits = a ? a.digits : 5;
+  document.getElementById("chartTitle").innerText = `${selectedAsset} (${selectedTf})`;
+  candleSeries.applyOptions({
+    priceFormat: { type: "price", precision: digits, minMove: Number(Math.pow(10, -digits).toFixed(digits)) },
+  });
+
+  const res = await (await fetch(`/api/trading-tool/candles/${selectedAsset}/${selectedTf}?count=120`)).json();
+  candleSeries.setData(res.candles);
+  priceLines.forEach(pl => candleSeries.removePriceLine(pl));
+  priceLines = [];
+
+  if (a) {
+    (a.fvgs || []).filter(z => !["INVALIDATED","FULLY_MITIGATED"].includes(z.state)).slice(0, 4).forEach(z => {
+      const col = z.direction === "BULLISH" ? "#30d158" : "#ff453a";
+      priceLines.push(candleSeries.createPriceLine({ price: z.upper, color: col, lineWidth: 1, lineStyle: 2, title: `${z.timeframe} ${z.direction[0]} FVG Hi` }));
+      priceLines.push(candleSeries.createPriceLine({ price: z.lower, color: col, lineWidth: 1, lineStyle: 2, title: `${z.timeframe} ${z.direction[0]} FVG Lo` }));
+    });
+    (a.levels || []).filter(l => ["PDH","PDL","ASIAN_HIGH","ASIAN_LOW","CUSTOM"].includes(l.category)).forEach(l => {
+      priceLines.push(candleSeries.createPriceLine({ price: l.price, color: "#5ac8fa", lineWidth: 1, lineStyle: 3, title: l.category }));
+    });
+  }
+}
+
+function selectAsset(sym){
+  selectedAsset = sym;
+  renderOverview(Object.values(assetsMap));
+  loadChart();
+}
+function setTf(tf){
+  selectedTf = tf;
+  document.querySelectorAll("#tfSwitcher button").forEach(b => b.classList.toggle("active", b.dataset.tf === tf));
+  loadChart();
+}
+async function togglePause(){ await fetch(`/api/trading-tool/monitoring/${paused?'resume':'pause'}`, {method:'POST', headers:apiHeaders()}); loadStatusAndAlerts(); }
+async function sendTestAlert(){ await fetch("/api/trading-tool/alerts/test", {method:'POST', headers:apiHeaders()}); alert("Test alert sent (check Telegram or terminal logs)."); }
+async function ackAlert(id){ await fetch(`/api/trading-tool/alerts/${id}/acknowledge`, {method:'POST', headers:apiHeaders()}); loadStatusAndAlerts(); }
+async function snoozeAlert(id){ await fetch(`/api/trading-tool/alerts/${id}/snooze?minutes=30`, {method:'POST', headers:apiHeaders()}); loadStatusAndAlerts(); }
+async function addCustomLevel(){
+  const label = document.getElementById("clLabel").value.trim(), price = parseFloat(document.getElementById("clPrice").value);
+  if (!label || isNaN(price)) return;
+  await fetch("/api/trading-tool/levels", {method:"POST", headers:apiHeaders(true), body:JSON.stringify({asset:selectedAsset, label, price})});
+  document.getElementById("clLabel").value = ""; document.getElementById("clPrice").value = "";
+  loadChart();
+}
+async function saveJournal(){
+  const checklist = { chart_reviewed: pc1.checked, htf_understood: pc2.checked, sweep_confirmed: pc3.checked, ltf_confirmed: pc4.checked, risk_assessed: pc5.checked, decision_made: pc6.checked };
+  await fetch("/api/trading-tool/journal", {method:"POST", headers:apiHeaders(true), body:JSON.stringify({asset:selectedAsset, checklist, decision:jDecision.value, notes:jNotes.value})});
+  jNotes.value = ""; alert("Discretionary decision logged.");
+}
+async function loadSettingsUI() {
+  const s = await (await fetch("/api/trading-tool/settings")).json();
+  document.getElementById("settingsControls").innerHTML = Object.entries(s.assets).map(([k, v]) =>
+    `<label class="badge" style="cursor:pointer;"><input type="checkbox" ${v.enabled?'checked':''} onchange="toggleAsset('${k}', this.checked)"> ${k}</label>`
+  ).join("") + `<span class="badge">News Module: ${s.news_enabled ? 'ON' : 'DISABLED (V1.0)'}</span>`;
+}
+async function toggleAsset(asset, enabled){
+  await fetch("/api/trading-tool/settings", {method:"POST", headers:apiHeaders(true), body:JSON.stringify({enabled_assets:{[asset]:enabled}})});
+}
+
+initChart();
+loadStatusAndAlerts();
+loadSettingsUI();
+setInterval(loadStatusAndAlerts, 5000);
+
+const wsProto = location.protocol === "https:" ? "wss" : "ws";
+const ws = new WebSocket(`${wsProto}://${location.host}/ws/trading-tool`);
+ws.onmessage = (ev) => {
+  const msg = JSON.parse(ev.data);
+  if (msg.assets && msg.assets.length) {
+    const first = Object.keys(assetsMap).length === 0;
+    renderOverview(msg.assets);
+    if (first) loadChart();
+  }
+};
+</script>
+</body>
+</html>
