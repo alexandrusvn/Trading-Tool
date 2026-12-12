@@ -1,0 +1,13 @@
+.env
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.lock
+data_store/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.vscode/
+.DS_Store
