@@ -7,7 +7,7 @@ from analysis.candle_context import compute_candle_context
 from analysis.fair_value_gaps import detect_and_update_fvgs
 from analysis.levels_and_checklist import detect_liquidity_sweep_reclaims
 from analysis.market_structure import analyze_timeframe_structure, summarize_directional_context
-from config.settings import load_settings
+from config.settings import apply_runtime_overrides, load_settings
 from core.clock import evaluate_session_state, is_fx_cfd_market_open
 from core.models import (
     AlertEvent,
@@ -232,3 +232,23 @@ def test_scanner_emits_and_deduplicates_sweep_alerts_across_restarts():
             assert [a for a in scanner2.scan_once(now_utc=t1 + timedelta(seconds=15)) if a.event_type == AlertEventType.LIQUIDITY_SWEEP] == []
         finally:
             db.close()
+
+def test_customizable_asia_and_off_session_toggles():
+    settings = load_settings()
+    # Mon 05:30 NY (11:30 CET) = Off-Session gap between London KZ and NY Morning
+    off_sess_utc = datetime(2026, 12, 14, 10, 30, tzinfo=timezone.utc)
+    # Mon 21:00 NY (03:00 CET) = Asian Session
+    asia_utc = datetime(2026, 12, 15, 2, 0, tzinfo=timezone.utc)
+
+    # Defaults: both Off-Session and Asia are OFF
+    assert evaluate_session_state(off_sess_utc, settings.sessions)["notify_eligible"] is False
+    assert evaluate_session_state(asia_utc, settings.sessions)["notify_eligible"] is False
+
+    # Enable Off-Session only -> Off-Session fires, Asia stays OFF
+    apply_runtime_overrides(settings, {"off_session_notify": True})
+    assert evaluate_session_state(off_sess_utc, settings.sessions)["notify_eligible"] is True
+    assert evaluate_session_state(asia_utc, settings.sessions)["notify_eligible"] is False
+
+    # Enable Asian Session -> Asia fires too
+    apply_runtime_overrides(settings, {"session_windows": {"ASIAN_RANGE": True}})
+    assert evaluate_session_state(asia_utc, settings.sessions)["notify_eligible"] is True

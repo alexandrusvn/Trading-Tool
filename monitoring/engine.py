@@ -4,6 +4,7 @@ import logging
 import os
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from config.settings import AppSettings, apply_runtime_overrides
 
 from analysis.candle_context import compute_candle_context
 from analysis.fair_value_gaps import detect_and_update_fvgs
@@ -131,6 +132,7 @@ class MarketScanner:
 
     def scan_once(self, now_utc: Optional[datetime] = None, warmup_only: bool = False) -> List[AlertEvent]:
         now = now_utc or datetime.now(timezone.utc)
+        apply_runtime_overrides(self.settings, self.db.get_kv("runtime_settings_overrides", {}))
         if not self.provider.is_connected():
             self.connected = self.provider.connect()
             if not self.connected:

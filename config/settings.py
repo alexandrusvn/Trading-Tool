@@ -1,7 +1,7 @@
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import yaml
 from dotenv import load_dotenv
@@ -77,3 +77,25 @@ def load_settings() -> AppSettings:
         sessions=sessions_cfg,
         alert_rules=rules_cfg,
     )
+
+def apply_runtime_overrides(settings: AppSettings, overrides: Optional[Dict[str, Any]]) -> None:
+    """Applies dashboard toggles saved in SQLite onto in-memory settings."""
+    if not overrides or not isinstance(overrides, dict):
+        return
+    if overrides.get("display_timezone"):
+        settings.display_timezone = str(overrides["display_timezone"])
+        settings.sessions["display_timezone"] = settings.display_timezone
+    if "off_session_notify" in overrides and overrides["off_session_notify"] is not None:
+        settings.sessions["off_session_notify"] = bool(overrides["off_session_notify"])
+    if "all_market_hours_monitoring" in overrides and overrides["all_market_hours_monitoring"] is not None:
+        settings.sessions["all_market_hours_monitoring"] = bool(overrides["all_market_hours_monitoring"])
+    for wkey, enabled in (overrides.get("session_windows") or {}).items():
+        if wkey in settings.sessions.get("windows", {}):
+            settings.sessions["windows"][wkey]["notify_enabled"] = bool(enabled)
+    for asset, enabled in (overrides.get("enabled_assets") or {}).items():
+        if asset in settings.assets:
+            settings.assets[asset]["enabled"] = bool(enabled)
+    if overrides.get("notifications"):
+        settings.alert_rules.setdefault("notifications", {}).update(overrides["notifications"])
+    if "sweep_categories" in overrides and overrides["sweep_categories"] is not None:
+        settings.alert_rules.setdefault("liquidity_sweeps", {})["categories"] = list(overrides["sweep_categories"])

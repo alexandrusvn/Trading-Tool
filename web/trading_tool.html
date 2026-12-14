@@ -1,29 +1,168 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-liquid="on">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trading Tool V1.0 — Liquid Glass HTF Monitor</title>
+  <title>Trading Tool V1.0 — HTF Market Monitor</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <style>
-    :root {
+    /* =====================================================================
+       1. BASE TOKENS & THEME PALETTES (DARK, LIGHT, CYBER, EMERALD, CRIMSON)
+       ===================================================================== */
+    :root,
+    [data-theme="dark"] {
       --bg-base: #070b14;
+      --mesh-bg: radial-gradient(circle at 12% 10%, #102447 0%, transparent 45%),
+                 radial-gradient(circle at 86% 18%, #1d1544 0%, transparent 42%),
+                 radial-gradient(circle at 72% 85%, #08303b 0%, transparent 48%),
+                 #060911;
+      --orb-1: #0a84ff;
+      --orb-2: #5e5ce6;
+      --orb-3: #30d158;
+      --orb-opacity: 0.40;
       --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 100%);
       --glass-sub: rgba(255, 255, 255, 0.045);
+      --solid-card: #111723;
+      --solid-sub: #172030;
       --glass-border: rgba(255, 255, 255, 0.14);
       --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
       --glass-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+      --solid-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
       --text: #f5f7fa;
       --muted: rgba(235, 240, 250, 0.58);
       --blue: #5ac8fa;
       --accent: #0a84ff;
+      --accent-soft: rgba(10, 132, 255, 0.28);
+      --accent-border: rgba(90, 200, 250, 0.55);
       --green: #30d158;
       --red: #ff453a;
       --amber: #ffd60a;
+      --ok-text: #5ef083;
+      --warn-text: #ffe14d;
+      --bad-text: #ff6961;
+      --row-bg: rgba(255, 255, 255, 0.025);
+      --row-hover: rgba(255, 255, 255, 0.08);
+      --row-border: rgba(255, 255, 255, 0.055);
+      --btn-bg: rgba(255, 255, 255, 0.09);
+      --btn-hover: rgba(255, 255, 255, 0.17);
+      --seg-bg: rgba(0, 0, 0, 0.32);
+      --seg-active: rgba(255, 255, 255, 0.18);
+      --seg-active-text: #ffffff;
+      --select-opt-bg: #121826;
       --radius-lg: 24px;
       --radius-md: 16px;
       --radius-pill: 999px;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    [data-theme="light"] {
+      --bg-base: #eef2f8;
+      --mesh-bg: radial-gradient(circle at 12% 10%, #cfe4ff 0%, transparent 48%),
+                 radial-gradient(circle at 86% 18%, #e2d9ff 0%, transparent 44%),
+                 radial-gradient(circle at 70% 88%, #ccf3e4 0%, transparent 48%),
+                 #eef2f8;
+      --orb-1: #60a5fa;
+      --orb-2: #a78bfa;
+      --orb-3: #34d399;
+      --orb-opacity: 0.28;
+      --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.54) 100%);
+      --glass-sub: rgba(255, 255, 255, 0.62);
+      --solid-card: #ffffff;
+      --solid-sub: #f3f6fb;
+      --glass-border: rgba(15, 23, 42, 0.11);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(15, 23, 42, 0.04);
+      --glass-shadow: 0 14px 34px rgba(15, 23, 42, 0.08);
+      --solid-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+      --text: #0f172a;
+      --muted: rgba(15, 23, 42, 0.60);
+      --blue: #0071e3;
+      --accent: #0071e3;
+      --accent-soft: rgba(0, 113, 227, 0.14);
+      --accent-border: rgba(0, 113, 227, 0.45);
+      --green: #16a34a;
+      --red: #dc2626;
+      --amber: #b45309;
+      --ok-text: #15803d;
+      --warn-text: #a16207;
+      --bad-text: #b91c1c;
+      --row-bg: rgba(15, 23, 42, 0.025);
+      --row-hover: rgba(15, 23, 42, 0.065);
+      --row-border: rgba(15, 23, 42, 0.07);
+      --btn-bg: rgba(255, 255, 255, 0.72);
+      --btn-hover: rgba(255, 255, 255, 0.98);
+      --seg-bg: rgba(15, 23, 42, 0.07);
+      --seg-active: #ffffff;
+      --seg-active-text: #0f172a;
+      --select-opt-bg: #ffffff;
+    }
+
+    [data-theme="cyber"] {
+      --bg-base: #060512;
+      --mesh-bg: radial-gradient(circle at 14% 12%, #09354a 0%, transparent 45%),
+                 radial-gradient(circle at 86% 18%, #34114c 0%, transparent 44%),
+                 radial-gradient(circle at 68% 88%, #101d4f 0%, transparent 48%),
+                 #05040e;
+      --orb-1: #00f0ff;
+      --orb-2: #bf5af2;
+      --orb-3: #ff2d92;
+      --orb-opacity: 0.36;
+      --glass-bg: linear-gradient(135deg, rgba(191, 90, 242, 0.10) 0%, rgba(0, 240, 255, 0.04) 100%);
+      --glass-sub: rgba(18, 14, 42, 0.56);
+      --solid-card: #100d24;
+      --solid-sub: #171333;
+      --glass-border: rgba(0, 240, 255, 0.22);
+      --glass-highlight: inset 0 1px 0 rgba(0, 240, 255, 0.28), inset 0 -1px 0 rgba(191, 90, 242, 0.12);
+      --blue: #00f0ff;
+      --accent: #bf5af2;
+      --accent-soft: rgba(191, 90, 242, 0.26);
+      --accent-border: rgba(0, 240, 255, 0.55);
+      --select-opt-bg: #120e28;
+    }
+
+    [data-theme="emerald"] {
+      --bg-base: #050b08;
+      --mesh-bg: radial-gradient(circle at 14% 10%, #093322 0%, transparent 45%),
+                 radial-gradient(circle at 85% 20%, #0b2d30 0%, transparent 44%),
+                 radial-gradient(circle at 70% 85%, #1d2b12 0%, transparent 48%),
+                 #050a08;
+      --orb-1: #10b981;
+      --orb-2: #14b8a6;
+      --orb-3: #eab308;
+      --orb-opacity: 0.34;
+      --glass-bg: linear-gradient(135deg, rgba(52, 211, 153, 0.09) 0%, rgba(255, 255, 255, 0.025) 100%);
+      --glass-sub: rgba(16, 36, 27, 0.52);
+      --solid-card: #0c1712;
+      --solid-sub: #12231b;
+      --glass-border: rgba(52, 211, 153, 0.20);
+      --glass-highlight: inset 0 1px 0 rgba(110, 231, 183, 0.25), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+      --blue: #34d399;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.24);
+      --accent-border: rgba(52, 211, 153, 0.55);
+      --select-opt-bg: #0c1812;
+    }
+
+    [data-theme="crimson"] {
+      --bg-base: #0c0608;
+      --mesh-bg: radial-gradient(circle at 12% 10%, #441019 0%, transparent 45%),
+                 radial-gradient(circle at 86% 18%, #3b1c0c 0%, transparent 44%),
+                 radial-gradient(circle at 70% 86%, #280d1c 0%, transparent 48%),
+                 #0a0507;
+      --orb-1: #ff3b30;
+      --orb-2: #ff9f0a;
+      --orb-3: #ff2d55;
+      --orb-opacity: 0.34;
+      --glass-bg: linear-gradient(135deg, rgba(255, 69, 58, 0.09) 0%, rgba(255, 255, 255, 0.025) 100%);
+      --glass-sub: rgba(34, 16, 19, 0.54);
+      --solid-card: #160c0f;
+      --solid-sub: #211216;
+      --glass-border: rgba(255, 99, 88, 0.22);
+      --glass-highlight: inset 0 1px 0 rgba(255, 138, 128, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+      --blue: #ff6961;
+      --accent: #ff3b30;
+      --accent-soft: rgba(255, 59, 48, 0.24);
+      --accent-border: rgba(255, 159, 10, 0.52);
+      --select-opt-bg: #1a0d10;
     }
 
     * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
@@ -36,6 +175,7 @@
       background-color: var(--bg-base);
       overflow-x: hidden;
       position: relative;
+      transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
     }
 
     /* Ambient iOS Liquid Mesh Background */
@@ -45,33 +185,52 @@
       z-index: -1;
       overflow: hidden;
       pointer-events: none;
-      background: radial-gradient(circle at 12% 10%, #102447 0%, transparent 45%),
-                  radial-gradient(circle at 86% 18%, #1d1544 0%, transparent 42%),
-                  radial-gradient(circle at 72% 85%, #08303b 0%, transparent 48%),
-                  #060911;
+      background: var(--mesh-bg);
+      transition: opacity 0.35s var(--ease);
     }
     .orb {
       position: absolute;
       border-radius: 50%;
       filter: blur(85px);
-      opacity: 0.42;
+      opacity: var(--orb-opacity);
       animation: floatOrb 18s ease-in-out infinite alternate;
+      transition: background 0.4s var(--ease);
     }
-    .orb-1 { width: 420px; height: 420px; background: #0a84ff; top: -110px; left: -90px; }
-    .orb-2 { width: 380px; height: 380px; background: #5e5ce6; top: 18%; right: -100px; animation-delay: -6s; }
-    .orb-3 { width: 360px; height: 360px; background: #30d158; bottom: -120px; left: 32%; opacity: 0.24; animation-delay: -11s; }
+    .orb-1 { width: 420px; height: 420px; background: var(--orb-1); top: -110px; left: -90px; }
+    .orb-2 { width: 380px; height: 380px; background: var(--orb-2); top: 18%; right: -100px; animation-delay: -6s; }
+    .orb-3 { width: 360px; height: 360px; background: var(--orb-3); bottom: -120px; left: 32%; opacity: calc(var(--orb-opacity) * 0.65); animation-delay: -11s; }
     @keyframes floatOrb {
       0% { transform: translate(0, 0) scale(1); }
       100% { transform: translate(35px, 28px) scale(1.08); }
     }
 
-    /* Liquid Glass Container */
+    /* Liquid Glass Surfaces */
     .glass {
       background: var(--glass-bg);
       backdrop-filter: blur(28px) saturate(185%);
       -webkit-backdrop-filter: blur(28px) saturate(185%);
       border: 1px solid var(--glass-border);
       box-shadow: var(--glass-shadow), var(--glass-highlight);
+      transition: background 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+    }
+
+    /* Solid / Flat Mode when Liquid Glass is OFF */
+    [data-liquid="off"] .ambient-bg { display: none; }
+    [data-liquid="off"] .glass {
+      background: var(--solid-card);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      box-shadow: var(--solid-shadow);
+    }
+    [data-liquid="off"] .mini {
+      background: var(--solid-sub);
+      box-shadow: none;
+    }
+    [data-liquid="off"] button,
+    [data-liquid="off"] select,
+    [data-liquid="off"] input {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
 
     header {
@@ -121,6 +280,15 @@
       gap: 8px;
     }
 
+    .section-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
     /* Pill Badges & Buttons */
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
@@ -132,22 +300,22 @@
       border-radius: var(--radius-pill);
       font-size: 12px;
       font-weight: 600;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      background: var(--btn-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
       color: var(--text);
     }
-    .badge.ok { background: rgba(48, 209, 88, 0.16); border-color: rgba(48, 209, 88, 0.4); color: #5ef083; }
-    .badge.warn { background: rgba(255, 214, 10, 0.15); border-color: rgba(255, 214, 10, 0.38); color: #ffe14d; }
-    .badge.bad { background: rgba(255, 69, 58, 0.18); border-color: rgba(255, 69, 58, 0.42); color: #ff6961; }
+    .badge.ok { background: rgba(48, 209, 88, 0.16); border-color: rgba(48, 209, 88, 0.42); color: var(--ok-text); }
+    .badge.warn { background: rgba(255, 214, 10, 0.15); border-color: rgba(255, 214, 10, 0.40); color: var(--warn-text); }
+    .badge.bad { background: rgba(255, 69, 58, 0.18); border-color: rgba(255, 69, 58, 0.42); color: var(--bad-text); }
 
     button, select, input {
       font-family: inherit;
       font-size: 12.5px;
       font-weight: 500;
       color: var(--text);
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: var(--btn-bg);
+      border: 1px solid var(--glass-border);
       border-radius: var(--radius-pill);
       padding: 7px 14px;
       backdrop-filter: blur(16px);
@@ -156,19 +324,42 @@
     }
     input { border-radius: 12px; cursor: text; }
     select { padding-right: 12px; cursor: pointer; }
-    select option { background: #121826; color: #f5f7fa; }
-    button { cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); }
-    button:hover { background: rgba(255, 255, 255, 0.17); border-color: rgba(90, 200, 250, 0.55); transform: translateY(-1px); }
+    select option { background: var(--select-opt-bg); color: var(--text); }
+    button { cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+    button:hover { background: var(--btn-hover); border-color: var(--accent-border); transform: translateY(-1px); }
     button:active { transform: scale(0.97); }
-    button.primary { background: rgba(10, 132, 255, 0.35); border-color: rgba(90, 200, 250, 0.55); }
+    button.primary { background: var(--accent-soft); border-color: var(--accent-border); font-weight: 600; }
+
+    /* Theme Swatch Buttons */
+    .theme-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .theme-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      box-shadow: 0 0 0 1px var(--accent-border);
+    }
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      display: inline-block;
+    }
 
     /* iOS Segmented Control for Timeframes */
     .segmented {
       display: inline-flex;
       padding: 3px;
       border-radius: var(--radius-pill);
-      background: rgba(0, 0, 0, 0.32);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: var(--seg-bg);
+      border: 1px solid var(--glass-border);
       gap: 2px;
     }
     .segmented button {
@@ -179,12 +370,12 @@
       font-size: 12px;
       color: var(--muted);
     }
-    .segmented button:hover { transform: none; color: var(--text); background: rgba(255, 255, 255, 0.06); }
+    .segmented button:hover { transform: none; color: var(--text); background: var(--row-hover); }
     .segmented button.active {
-      background: rgba(255, 255, 255, 0.18);
-      color: #fff;
+      background: var(--seg-active);
+      color: var(--seg-active-text);
       font-weight: 600;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
     }
 
     /* Tables */
@@ -203,17 +394,17 @@
       padding: 10px;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
-      background: rgba(255, 255, 255, 0.025);
-      border-top: 1px solid rgba(255, 255, 255, 0.05);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      background: var(--row-bg);
+      border-top: 1px solid var(--row-border);
+      border-bottom: 1px solid var(--row-border);
     }
-    td:first-child { border-left: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px 0 0 12px; }
-    td:last-child { border-right: 1px solid rgba(255, 255, 255, 0.05); border-radius: 0 12px 12px 0; }
-    tr.clickable:hover td { background: rgba(255, 255, 255, 0.08); cursor: pointer; }
+    td:first-child { border-left: 1px solid var(--row-border); border-radius: 12px 0 0 12px; }
+    td:last-child { border-right: 1px solid var(--row-border); border-radius: 0 12px 12px 0; }
+    tr.clickable:hover td { background: var(--row-hover); cursor: pointer; }
     tr.selected td {
-      background: rgba(10, 132, 255, 0.16);
-      border-top-color: rgba(90, 200, 250, 0.4);
-      border-bottom-color: rgba(90, 200, 250, 0.4);
+      background: var(--accent-soft);
+      border-top-color: var(--accent-border);
+      border-bottom-color: var(--accent-border);
     }
 
     code { font-family: "SF Mono", ui-monospace, Consolas, monospace; font-size: 12px; }
@@ -226,7 +417,7 @@
     @media (max-width: 720px) { .htf-grid { grid-template-columns: repeat(2, 1fr); } }
     .mini {
       background: var(--glass-sub);
-      border: 1px solid rgba(255, 255, 255, 0.11);
+      border: 1px solid var(--glass-border);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
       border-radius: var(--radius-md);
       padding: 12px;
@@ -236,10 +427,9 @@
     .range-track {
       height: 5px;
       border-radius: 99px;
-      background: rgba(255, 255, 255, 0.12);
+      background: var(--row-hover);
       margin: 6px 0 5px;
       overflow: hidden;
-      position: relative;
     }
     .range-fill {
       height: 100%;
@@ -252,7 +442,7 @@
       height: 380px;
       border-radius: var(--radius-md);
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--glass-border);
     }
 
     .check-item {
@@ -262,12 +452,12 @@
       padding: 7px 10px;
       margin-bottom: 5px;
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.07);
+      background: var(--row-bg);
+      border: 1px solid var(--row-border);
       font-size: 12.5px;
       cursor: pointer;
     }
-    .check-item:hover { background: rgba(255, 255, 255, 0.07); }
+    .check-item:hover { background: var(--row-hover); }
     .check-item input { accent-color: var(--blue); width: 15px; height: 15px; }
   </style>
 </head>
@@ -286,6 +476,8 @@
   <div class="btn-row">
     <span id="connBadge" class="badge">Connecting…</span>
     <span id="sessBadge" class="badge">Session…</span>
+    <button id="liquidBtn" onclick="toggleLiquid()">💧 Liquid: ON</button>
+    <button id="quickThemeBtn" onclick="cycleTheme()">🎨 Dark</button>
     <button onclick="setApiKey()">API Key</button>
     <button onclick="togglePause()" id="pauseBtn">Pause Alerts</button>
     <button class="primary" onclick="sendTestAlert()">Send Test Alert</button>
@@ -369,16 +561,113 @@
   </div>
 
   <section class="card glass">
-    <h2>Settings &amp; Upcoming Sessions (Europe/Rome)</h2>
-    <div id="upcomingSessions" class="btn-row" style="margin-bottom:12px;"></div>
-    <div class="btn-row" id="settingsControls"></div>
+    <h2>Settings, Appearance, Sessions &amp; Alert Triggers</h2>
+    <div id="upcomingSessions" class="btn-row" style="margin-bottom:14px;"></div>
+
+    <div style="display:grid;gap:14px;">
+      <div>
+        <div class="section-label">Appearance &amp; Theme (Saved Locally)</div>
+        <div class="btn-row" id="appearanceControls"></div>
+      </div>
+
+      <div>
+        <div class="section-label">Active Notification Sessions (On-Session vs Off-Session)</div>
+        <div class="btn-row" id="sessionControls"></div>
+      </div>
+
+      <div>
+        <div class="section-label">Alert Event Types</div>
+        <div class="btn-row" id="alertTypeControls"></div>
+      </div>
+
+      <div>
+        <div class="section-label">Liquidity Sweep Levels (M5 Reclaim)</div>
+        <div class="btn-row" id="sweepCatControls"></div>
+      </div>
+
+      <div>
+        <div class="section-label">Watchlist Assets</div>
+        <div class="btn-row" id="settingsControls"></div>
+      </div>
+    </div>
   </section>
 </main>
 
 <script>
 let selectedAsset = "EURUSD", selectedTf = "H1", assetsMap = {}, paused = false;
+let currentSettings = null;
 let chart, candleSeries, priceLines = [];
 
+/* =====================================================================
+   APPEARANCE ENGINE (LIQUID GLASS ON/OFF + 5 THEMES + CHART SYNC)
+   ===================================================================== */
+const THEMES = [
+  { id: "dark",    label: "Dark Ocean",   swatch: "#0a84ff", bgLiquid: "rgba(8, 12, 22, 0.68)",    bgSolid: "#0d1320", text: "rgba(235, 240, 250, 0.80)", grid: "rgba(255,255,255,0.05)", border: "rgba(255,255,255,0.10)" },
+  { id: "light",   label: "Light Frost",  swatch: "#e2e8f0", bgLiquid: "rgba(255, 255, 255, 0.78)", bgSolid: "#ffffff", text: "#1e293b",                   grid: "rgba(15,23,42,0.06)",    border: "rgba(15,23,42,0.12)" },
+  { id: "cyber",   label: "Cyber Neon",   swatch: "#00f0ff", bgLiquid: "rgba(8, 6, 22, 0.72)",     bgSolid: "#0c0a1d", text: "rgba(224, 242, 254, 0.85)", grid: "rgba(0,240,255,0.06)",   border: "rgba(191,90,242,0.18)" },
+  { id: "emerald", label: "Emerald",      swatch: "#10b981", bgLiquid: "rgba(6, 15, 11, 0.72)",    bgSolid: "#0a1611", text: "rgba(226, 252, 238, 0.82)", grid: "rgba(52,211,153,0.06)",  border: "rgba(52,211,153,0.14)" },
+  { id: "crimson", label: "Crimson",      swatch: "#ff3b30", bgLiquid: "rgba(16, 8, 10, 0.72)",    bgSolid: "#160c0e", text: "rgba(252, 236, 236, 0.82)", grid: "rgba(255,69,58,0.06)",   border: "rgba(255,69,58,0.16)" },
+];
+
+let activeTheme = localStorage.getItem("tt_theme") || "dark";
+let liquidEnabled = (localStorage.getItem("tt_liquid") ?? "on") !== "off";
+
+function getThemeObj(id) {
+  return THEMES.find(t => t.id === id) || THEMES[0];
+}
+
+function applyAppearance() {
+  const t = getThemeObj(activeTheme);
+  document.documentElement.setAttribute("data-theme", t.id);
+  document.documentElement.setAttribute("data-liquid", liquidEnabled ? "on" : "off");
+  localStorage.setItem("tt_theme", t.id);
+  localStorage.setItem("tt_liquid", liquidEnabled ? "on" : "off");
+
+  document.getElementById("liquidBtn").innerText = liquidEnabled ? "💧 Liquid: ON" : "◻️ Liquid: OFF";
+  document.getElementById("quickThemeBtn").innerText = `🎨 ${t.label}`;
+
+  if (chart) {
+    chart.applyOptions({
+      layout: { background: { color: liquidEnabled ? t.bgLiquid : t.bgSolid }, textColor: t.text },
+      grid: { vertLines: { color: t.grid }, horzLines: { color: t.grid } },
+      rightPriceScale: { borderColor: t.border },
+      timeScale: { borderColor: t.border },
+    });
+  }
+  renderAppearanceControls();
+}
+
+function setTheme(id) {
+  activeTheme = id;
+  applyAppearance();
+}
+function toggleLiquid() {
+  liquidEnabled = !liquidEnabled;
+  applyAppearance();
+}
+function cycleTheme() {
+  const idx = THEMES.findIndex(t => t.id === activeTheme);
+  activeTheme = THEMES[(idx + 1) % THEMES.length].id;
+  applyAppearance();
+}
+
+function renderAppearanceControls() {
+  const el = document.getElementById("appearanceControls");
+  if (!el) return;
+  const liquidPill = `<label class="badge ${liquidEnabled ? 'ok' : ''}" style="cursor:pointer;">
+    <input type="checkbox" ${liquidEnabled ? "checked" : ""} onchange="toggleLiquid()" style="accent-color:var(--blue);"> Liquid Glass Effect
+  </label>`;
+  const themeBtns = THEMES.map(t => `
+    <button class="theme-pill ${t.id === activeTheme ? 'active' : ''}" onclick="setTheme('${t.id}')">
+      <span class="swatch" style="background:${t.swatch};"></span>${t.label}
+    </button>
+  `).join("");
+  el.innerHTML = liquidPill + themeBtns;
+}
+
+/* =====================================================================
+   API AUTH & CHART
+   ===================================================================== */
 function apiHeaders(json = false) {
   const h = {};
   const k = localStorage.getItem("tt_api_key");
@@ -394,11 +683,12 @@ function setApiKey() {
 
 function initChart() {
   const el = document.getElementById("chartBox");
+  const t = getThemeObj(activeTheme);
   chart = LightweightCharts.createChart(el, {
-    layout: { background: { color: "rgba(8, 12, 22, 0.72)" }, textColor: "rgba(235, 240, 250, 0.78)" },
-    grid: { vertLines: { color: "rgba(255,255,255,0.05)" }, horzLines: { color: "rgba(255,255,255,0.05)" } },
-    rightPriceScale: { borderColor: "rgba(255,255,255,0.10)" },
-    timeScale: { borderColor: "rgba(255,255,255,0.10)", timeVisible: true, secondsVisible: false },
+    layout: { background: { color: liquidEnabled ? t.bgLiquid : t.bgSolid }, textColor: t.text },
+    grid: { vertLines: { color: t.grid }, horzLines: { color: t.grid } },
+    rightPriceScale: { borderColor: t.border },
+    timeScale: { borderColor: t.border, timeVisible: true, secondsVisible: false },
   });
   candleSeries = chart.addCandlestickSeries({
     upColor: "#30d158", downColor: "#ff453a",
@@ -422,7 +712,7 @@ async function loadStatusAndAlerts() {
   sb.innerText = `${st.session.primary_session} (${st.session.notify_eligible ? "Notify ON" : "Context Only"})`;
 
   document.getElementById("upcomingSessions").innerHTML = st.session.upcoming.map(u =>
-    `<span class="badge">${u.label}: <b>${u.rome_window}</b></span>`
+    `<span class="badge ${u.notify_enabled === 'True' ? 'ok' : ''}">${u.label}: <b>${u.rome_window}</b></span>`
   ).join("");
 
   const al = await (await fetch("/api/trading-tool/alerts?limit=25")).json();
@@ -503,7 +793,7 @@ async function loadChart() {
       priceLines.push(candleSeries.createPriceLine({ price: z.lower, color: col, lineWidth: 1, lineStyle: 2, title: `${z.timeframe} ${z.direction[0]} FVG Lo` }));
     });
     (a.levels || []).filter(l => ["PDH","PDL","ASIAN_HIGH","ASIAN_LOW","CUSTOM"].includes(l.category)).forEach(l => {
-      priceLines.push(candleSeries.createPriceLine({ price: l.price, color: "#5ac8fa", lineWidth: 1, lineStyle: 3, title: l.category }));
+      priceLines.push(candleSeries.createPriceLine({ price: l.price, color: getComputedStyle(document.documentElement).getPropertyValue("--blue").trim() || "#5ac8fa", lineWidth: 1, lineStyle: 3, title: l.category }));
     });
   }
 }
@@ -534,17 +824,88 @@ async function saveJournal(){
   await fetch("/api/trading-tool/journal", {method:"POST", headers:apiHeaders(true), body:JSON.stringify({asset:selectedAsset, checklist, decision:jDecision.value, notes:jNotes.value})});
   jNotes.value = ""; alert("Discretionary decision logged.");
 }
-async function loadSettingsUI() {
-  const s = await (await fetch("/api/trading-tool/settings")).json();
-  document.getElementById("settingsControls").innerHTML = Object.entries(s.assets).map(([k, v]) =>
-    `<label class="badge" style="cursor:pointer;"><input type="checkbox" ${v.enabled?'checked':''} onchange="toggleAsset('${k}', this.checked)"> ${k}</label>`
-  ).join("") + `<span class="badge">News Module: ${s.news_enabled ? 'ON' : 'DISABLED (V1.0)'}</span>`;
-}
-async function toggleAsset(asset, enabled){
-  await fetch("/api/trading-tool/settings", {method:"POST", headers:apiHeaders(true), body:JSON.stringify({enabled_assets:{[asset]:enabled}})});
+
+/* =====================================================================
+   SESSIONS, SWEEP LEVELS & ASSET SETTINGS
+   ===================================================================== */
+const ALL_SWEEP_CATS = [
+  ["ASIAN_HIGH", "Asian High"],
+  ["ASIAN_LOW", "Asian Low"],
+  ["LONDON_HIGH", "London High"],
+  ["LONDON_LOW", "London Low"],
+  ["PDH", "PDH"],
+  ["PDL", "PDL"],
+];
+
+async function postSettings(payload) {
+  const res = await fetch("/api/trading-tool/settings", {
+    method: "POST",
+    headers: apiHeaders(true),
+    body: JSON.stringify(payload),
+  });
+  if (res.status === 401) {
+    alert("Unauthorized (401) — click 'API Key' in the top-right header and enter your TRADING_TOOL_API_KEY.");
+    await loadSettingsUI();
+    return;
+  }
+  const data = await res.json();
+  if (data.settings) {
+    currentSettings = data.settings;
+    renderSettingsUI(currentSettings);
+    loadStatusAndAlerts();
+  }
 }
 
+function pillToggle(label, checked, onChangeCall) {
+  return `<label class="badge ${checked ? 'ok' : ''}" style="cursor:pointer;">
+    <input type="checkbox" ${checked ? "checked" : ""} onchange="${onChangeCall}" style="accent-color:var(--blue);"> ${label}
+  </label>`;
+}
+
+function renderSettingsUI(s) {
+  const wins = (s.sessions && s.sessions.windows) || {};
+  const offSess = Boolean(s.sessions && s.sessions.off_session_notify);
+
+  document.getElementById("sessionControls").innerHTML =
+    pillToggle("Asian Session (20:00–00:00 NY)", Boolean(wins.ASIAN_RANGE && wins.ASIAN_RANGE.notify_enabled), "toggleSession('ASIAN_RANGE', this.checked)") +
+    pillToggle("London Killzone (02:00–05:00 NY)", Boolean(wins.LONDON_KZ && wins.LONDON_KZ.notify_enabled), "toggleSession('LONDON_KZ', this.checked)") +
+    pillToggle("New York Morning (07:00–12:00 NY)", Boolean(wins.NY_MORNING && wins.NY_MORNING.notify_enabled), "toggleSession('NY_MORNING', this.checked)") +
+    pillToggle("Off-Session Alerts (Open Market)", offSess, "toggleOffSession(this.checked)");
+
+  const notifs = (s.alert_rules && s.alert_rules.notifications) || {};
+  document.getElementById("alertTypeControls").innerHTML =
+    pillToggle("H1 / H4 FVG Touches", Boolean(notifs.level_reached), "toggleNotif('level_reached', this.checked)") +
+    pillToggle("Liquidity Sweep & Reclaim", Boolean(notifs.liquidity_sweep), "toggleNotif('liquidity_sweep', this.checked)") +
+    pillToggle("FVG Re-Entry Alerts", Boolean(notifs.reentry_alerts), "toggleNotif('reentry_alerts', this.checked)") +
+    pillToggle("Bundle Overlapping H1+H4", Boolean(notifs.combine_overlapping_h1_h4), "toggleNotif('combine_overlapping_h1_h4', this.checked)");
+
+  const activeCats = new Set(((s.alert_rules && s.alert_rules.liquidity_sweeps && s.alert_rules.liquidity_sweeps.categories) || []));
+  document.getElementById("sweepCatControls").innerHTML = ALL_SWEEP_CATS.map(([key, label]) =>
+    pillToggle(label, activeCats.has(key), `toggleSweepCat('${key}', this.checked)`)
+  ).join("");
+
+  document.getElementById("settingsControls").innerHTML = Object.entries(s.assets).map(([k, v]) =>
+    pillToggle(k, Boolean(v.enabled), `toggleAsset('${k}', this.checked)`)
+  ).join("") + `<span class="badge">News Module: ${s.news_enabled ? "ON" : "DISABLED (V1.0)"}</span>`;
+}
+
+async function loadSettingsUI() {
+  currentSettings = await (await fetch("/api/trading-tool/settings")).json();
+  renderSettingsUI(currentSettings);
+}
+
+function toggleSession(winKey, enabled) { postSettings({ session_windows: { [winKey]: enabled } }); }
+function toggleOffSession(enabled) { postSettings({ off_session_notify: enabled }); }
+function toggleNotif(key, enabled) { postSettings({ notifications: { [key]: enabled } }); }
+function toggleSweepCat(catKey, enabled) {
+  const cur = new Set(((currentSettings?.alert_rules?.liquidity_sweeps?.categories) || []));
+  if (enabled) cur.add(catKey); else cur.delete(catKey);
+  postSettings({ sweep_categories: Array.from(cur) });
+}
+function toggleAsset(asset, enabled) { postSettings({ enabled_assets: { [asset]: enabled } }); }
+
 initChart();
+applyAppearance();
 loadStatusAndAlerts();
 loadSettingsUI();
 setInterval(loadStatusAndAlerts, 5000);

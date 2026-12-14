@@ -47,8 +47,10 @@ def evaluate_session_state(dt_utc: datetime, sessions_cfg: Dict[str, Any]) -> Di
     market_open, market_status = is_fx_cfd_market_open(u)
     disp_tz = sessions_cfg.get("display_timezone", "Europe/Rome")
     all_hours = bool(sessions_cfg.get("all_market_hours_monitoring", False))
+    off_session_notify = bool(sessions_cfg.get("off_session_notify", False))
 
     active_sessions: List[str] = []
+    in_named_session = False
     notify_eligible = False
 
     if market_open:
@@ -56,12 +58,20 @@ def evaluate_session_state(dt_utc: datetime, sessions_cfg: Dict[str, Any]) -> Di
             tz = ZoneInfo(w.get("tz", "America/New_York"))
             if _in_window(u.astimezone(tz).time(), _parse_hhmm(w["start"]), _parse_hhmm(w["end"])):
                 active_sessions.append(w.get("label", key))
-                if w.get("notify_enabled", False):
-                    notify_eligible = True
-        if all_hours:
+                if key != "US_CASH_OPEN_MARKER":
+                    in_named_session = True
+                    if w.get("notify_enabled", False):
+                        notify_eligible = True
+        if all_hours or (off_session_notify and not in_named_session):
             notify_eligible = True
 
-    primary = active_sessions[0] if active_sessions else ("Off-Session (Context Active)" if market_open else "Market Closed")
+    if not market_open:
+        primary = "Market Closed"
+    elif active_sessions:
+        primary = active_sessions[0]
+    else:
+        primary = "Off-Session (Alerts ON)" if notify_eligible else "Off-Session (Context Only)"
+
     return {
         "utc": u.isoformat(),
         "rome": format_rome(u, disp_tz),
@@ -69,6 +79,8 @@ def evaluate_session_state(dt_utc: datetime, sessions_cfg: Dict[str, Any]) -> Di
         "london": u.astimezone(LONDON_TZ).strftime("%Y-%m-%d %H:%M %Z"),
         "market_open": market_open,
         "market_status": market_status,
+        "in_named_session": in_named_session,
+        "off_session_notify": off_session_notify,
         "active_sessions": active_sessions,
         "primary_session": primary,
         "notify_eligible": market_open and notify_eligible,

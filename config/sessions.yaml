@@ -2,10 +2,11 @@ display_timezone: "Europe/Rome"
 ict_timezone: "America/New_York"
 london_local_timezone: "Europe/London"
 all_market_hours_monitoring: false
+off_session_notify: false
 
 windows:
   ASIAN_RANGE:
-    label: "Asian Range (Context Only)"
+    label: "Asian Session"
     tz: "America/New_York"
     start: "20:00"
     end: "00:00"

@@ -13,6 +13,7 @@ from core.models import AlertEvent, AlertEventType, AlertPriority
 from monitoring.engine import MarketScanner
 from news.provider import DisabledNewsProvider
 from storage.database import TradingToolDB
+from config.settings import AppSettings, BASE_DIR, apply_runtime_overrides
 
 
 class CustomLevelIn(BaseModel):
@@ -25,9 +26,12 @@ class CustomLevelIn(BaseModel):
 
 class SettingsUpdateIn(BaseModel):
     display_timezone: Optional[str] = None
+    off_session_notify: Optional[bool] = None
     all_market_hours_monitoring: Optional[bool] = None
+    session_windows: Optional[Dict[str, bool]] = None
     enabled_assets: Optional[Dict[str, bool]] = None
     notifications: Optional[Dict[str, Any]] = None
+    sweep_categories: Optional[List[str]] = None
 
 
 class JournalEntryIn(BaseModel):
@@ -56,6 +60,7 @@ def create_app(settings: AppSettings, db: TradingToolDB, scanner: MarketScanner)
     app = FastAPI(title="Trading Tool V1.0 — HTF Market Notifier", version="1.0.0")
     ws_mgr = ConnectionManager()
     news_provider = DisabledNewsProvider()
+    apply_runtime_overrides(settings, db.get_kv("runtime_settings_overrides", {}))
 
     def require_auth(x_api_key: Optional[str] = Header(default=None)) -> None:
         if settings.api_key and settings.api_key != "change-me-local-dev-key":
@@ -122,21 +127,36 @@ def create_app(settings: AppSettings, db: TradingToolDB, scanner: MarketScanner)
 
     @app.get("/api/trading-tool/settings")
     def get_settings() -> Dict[str, Any]:
+        apply_runtime_overrides(settings, db.get_kv("runtime_settings_overrides", {}))
         return settings.safe_public_dict()
 
     @app.post("/api/trading-tool/settings", dependencies=[Depends(require_auth)])
     def update_settings(body: SettingsUpdateIn) -> Dict[str, Any]:
+        overrides = db.get_kv("runtime_settings_overrides", {})
+        if not isinstance(overrides, dict):
+            overrides = {}
+
         if body.display_timezone:
-            settings.display_timezone = body.display_timezone
-            settings.sessions["display_timezone"] = body.display_timezone
+            overrides["display_timezone"] = body.display_timezone
+        if body.off_session_notify is not None:
+            overrides["off_session_notify"] = bool(body.off_session_notify)
         if body.all_market_hours_monitoring is not None:
-            settings.sessions["all_market_hours_monitoring"] = body.all_market_hours_monitoring
+            overrides["all_market_hours_monitoring"] = bool(body.all_market_hours_monitoring)
+        if body.session_windows:
+            overrides.setdefault("session_windows", {}).update(
+                {k: bool(v) for k, v in body.session_windows.items()}
+            )
         if body.enabled_assets:
-            for k, v in body.enabled_assets.items():
-                if k in settings.assets:
-                    settings.assets[k]["enabled"] = bool(v)
+            overrides.setdefault("enabled_assets", {}).update(
+                {k: bool(v) for k, v in body.enabled_assets.items()}
+            )
         if body.notifications:
-            settings.alert_rules.setdefault("notifications", {}).update(body.notifications)
+            overrides.setdefault("notifications", {}).update(body.notifications)
+        if body.sweep_categories is not None:
+            overrides["sweep_categories"] = list(body.sweep_categories)
+
+        db.set_kv("runtime_settings_overrides", overrides)
+        apply_runtime_overrides(settings, overrides)
         return {"ok": True, "settings": settings.safe_public_dict()}
 
     @app.post("/api/trading-tool/levels", dependencies=[Depends(require_auth)])
